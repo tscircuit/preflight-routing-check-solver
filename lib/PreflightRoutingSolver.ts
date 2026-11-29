@@ -316,22 +316,27 @@ export class PreflightRoutingSolver extends BaseSolver {
           cell = v % this.cellCount,
           x = cell % this.nx,
           y = Math.floor(cell / this.nx)
-        const enqueue = (next: number) => {
-          if (!seen[next] && !blocked[next]) {
-            seen[next] = 1
-            queue[tail++] = next
-          }
-        }
         for (let oy = -1; oy <= 1; oy++)
           for (let ox = -1; ox <= 1; ox++) {
-            const xx = x + ox,
-              yy = y + oy
-            if (xx >= 0 && xx < this.nx && yy >= 0 && yy < this.ny)
-              enqueue(z * this.cellCount + yy * this.nx + xx)
+            if (Math.abs(ox) + Math.abs(oy) !== 1) continue
+            const xx = x + ox
+            const yy = y + oy
+            if (xx >= 0 && xx < this.nx && yy >= 0 && yy < this.ny) {
+              const nextCell = z * this.cellCount + yy * this.nx + xx
+              if (!seen[nextCell] && !blocked[nextCell]) {
+                seen[nextCell] = 1
+                queue[tail++] = nextCell
+              }
+            }
           }
         // Unrestricted layer changes deliberately relax via placement rules.
-        for (let zz = 0; zz < this.layers.length; zz++)
-          enqueue(zz * this.cellCount + cell)
+        for (let zz = 0; zz < this.layers.length; zz++) {
+          const nextLayerCell = zz * this.cellCount + cell
+          if (!seen[nextLayerCell] && !blocked[nextLayerCell]) {
+            seen[nextLayerCell] = 1
+            queue[tail++] = nextLayerCell
+          }
+        }
       }
       this.visitedCells = tail
       yield
