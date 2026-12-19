@@ -17,11 +17,16 @@ export function visualizePreflightRouting(
   graphics.coordinateSystem = "cartesian"
   graphics.texts = []
   const { minX, maxX, minY, maxY } = input.bounds
-  const geometryMaxY = Math.max(
-    maxY,
-    ...input.obstacles.map((o) => o.center.y + o.height / 2),
-  )
-  const scale = Math.max(maxX - minX, maxY - minY)
+  let geometryMaxY = Number.isFinite(maxY) ? maxY : 0
+  let geometryMinY = Number.isFinite(minY) ? minY : 0
+  for (const obstacle of input.obstacles) {
+    const top = obstacle.center.y + obstacle.height / 2
+    const bottom = obstacle.center.y - obstacle.height / 2
+    if (Number.isFinite(top) && top > geometryMaxY) geometryMaxY = top
+    if (Number.isFinite(bottom) && bottom < geometryMinY) geometryMinY = bottom
+  }
+  const rawScale = Math.max(maxX - minX, maxY - minY)
+  const scale = Number.isFinite(rawScale) && rawScale > 0 ? rawScale : 1
   const fontSize = scale * 0.032
   const lineHeight = fontSize * 1.65
   const blocked = new Map(output.diagnostics.map((d) => [d.connectionName, d]))
@@ -215,13 +220,7 @@ export function visualizePreflightRouting(
     "MODEL: whole cells inside foreign obstacles are blocked. Vias are unrestricted; clearances are ignored.",
   )
 
-  const legendY =
-    Math.min(
-      panelY,
-      minY,
-      ...input.obstacles.map((o) => o.center.y - o.height / 2),
-    ) -
-    scale * 0.07
+  const legendY = Math.min(panelY, geometryMinY) - scale * 0.07
   write(
     minX,
     legendY,

@@ -136,3 +136,54 @@ test("stepping is deterministic and preserves reusable constructor input", () =>
       .lines?.filter((line) => line.label?.includes("Connection requirement")),
   ).toHaveLength(16)
 })
+
+test("empty-string connectivity IDs do not merge foreign obstacles with unrelated connections", () => {
+  const result = run({
+    ...blockedBoard,
+    connections: [{ ...blockedBoard.connections[0], rootConnectionName: "" }],
+    obstacles: [{ ...blockedBoard.obstacles[0], connectedTo: [""] }],
+  })
+  expect(result.diagnostics).toHaveLength(1)
+  expect(result.diagnostics[0]?.code).toBe("fixed_obstacle_disconnect")
+})
+
+test("accepts undefined option overrides, empty outline arrays, empty point.layers fallback, and non-finite nominalTraceWidth", () => {
+  const solver = new PreflightRoutingSolver(
+    {
+      ...blockedBoard,
+      outline: [],
+      connections: [
+        {
+          name: "signal",
+          nominalTraceWidth: Number.NaN,
+          pointsToConnect: [
+            {
+              x: -0.5,
+              y: 0,
+              layer: "top",
+              layers: [],
+              pcb_port_id: "p1",
+            } as unknown as (typeof blockedBoard.connections)[number]["pointsToConnect"][number],
+            { x: 3, y: 0, layer: "top" },
+          ],
+        },
+      ],
+      obstacles: [
+        blockedBoard.obstacles[0],
+        {
+          type: "rect",
+          center: { x: 0, y: 0 },
+          width: 4,
+          height: 1,
+          layers: ["top"],
+          connectedTo: ["p1"],
+        },
+      ],
+    },
+    { cellSize: undefined, maxGridCells: undefined },
+  )
+  solver.solve()
+  expect(solver.solved).toBe(true)
+  expect(solver.getOutput().skippedChecks).toEqual([])
+  expect(solver.getOutput().diagnostics).toEqual([])
+})

@@ -45,3 +45,44 @@ test("visualization preserves SRJ layer geometry and distinguishes pending, bloc
     skipped.visualize().points?.every((p) => p.label?.includes("NOT CHECKED")),
   ).toBe(true)
 })
+
+test("visualization keeps text coordinates finite when skipped due to malformed obstacle or degenerate bounds", () => {
+  const malformedObstacleSolver = new PreflightRoutingSolver({
+    ...blockedBoard,
+    obstacles: [
+      {
+        ...blockedBoard.obstacles[0],
+        height: Number.NaN,
+      },
+    ],
+  })
+  malformedObstacleSolver.solve()
+  const graphics = malformedObstacleSolver.visualize()
+  expect(graphics.title).toContain("CHECK SKIPPED")
+  expect(
+    graphics.texts?.every(
+      (t) =>
+        Number.isFinite(t.x) &&
+        Number.isFinite(t.y) &&
+        (t.fontSize === undefined ||
+          (Number.isFinite(t.fontSize) && t.fontSize > 0)),
+    ),
+  ).toBe(true)
+
+  const degenerateBoundsSolver = new PreflightRoutingSolver({
+    ...blockedBoard,
+    bounds: { minX: 0, maxX: 0, minY: 0, maxY: 0 },
+  })
+  degenerateBoundsSolver.solve()
+  const degenerateGraphics = degenerateBoundsSolver.visualize()
+  expect(degenerateGraphics.title).toContain("CHECK SKIPPED")
+  expect(
+    degenerateGraphics.texts?.every(
+      (t) =>
+        Number.isFinite(t.x) &&
+        Number.isFinite(t.y) &&
+        (t.fontSize === undefined ||
+          (Number.isFinite(t.fontSize) && t.fontSize > 0)),
+    ),
+  ).toBe(true)
+})

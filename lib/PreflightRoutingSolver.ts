@@ -35,11 +35,10 @@ export class PreflightRoutingSolver extends BaseSolver {
   ) {
     super()
     this.options = {
-      cellSize: 0.25,
-      maxGridCells: 32768,
-      maxConnections: 256,
-      maxObstacles: 2000,
-      ...options,
+      cellSize: options.cellSize ?? 0.25,
+      maxGridCells: options.maxGridCells ?? 32768,
+      maxConnections: options.maxConnections ?? 256,
+      maxObstacles: options.maxObstacles ?? 2000,
     }
     for (const value of Object.values(this.options)) {
       if (!Number.isFinite(value) || value <= 0)
@@ -100,7 +99,7 @@ export class PreflightRoutingSolver extends BaseSolver {
       return
     }
     const unsupported =
-      this.input.outline ||
+      this.input.outline?.length ||
       this.input.allowJumpers ||
       this.input.jumpers?.length ||
       this.input.traces?.length ||
@@ -156,11 +155,15 @@ export class PreflightRoutingSolver extends BaseSolver {
             p.pcb_port_id,
             p.pointId,
           ]),
-        ].filter((v): v is string => typeof v === "string"),
+        ].filter((v): v is string => typeof v === "string" && v.length > 0),
       ])
     }
-    for (const obstacle of obstacles)
-      this.connectivity.addConnections([obstacle.connectedTo])
+    for (const obstacle of obstacles) {
+      const ids = obstacle.connectedTo.filter(
+        (v): v is string => typeof v === "string" && v.length > 0,
+      )
+      if (ids.length > 0) this.connectivity.addConnections([ids])
+    }
   }
 
   private skip(reason: string, connectionName?: string) {
@@ -173,8 +176,9 @@ export class PreflightRoutingSolver extends BaseSolver {
   }
 
   private owns(obstacle: PreflightObstacle, connection: PreflightConnection) {
-    return obstacle.connectedTo.some((id) =>
-      this.connectivity.areIdsConnected(id, connection.name),
+    return obstacle.connectedTo.some(
+      (id) =>
+        id.length > 0 && this.connectivity.areIdsConnected(id, connection.name),
     )
   }
 
@@ -190,7 +194,7 @@ export class PreflightRoutingSolver extends BaseSolver {
       return
     }
     const pointLayers = (p: PreflightConnection["pointsToConnect"][number]) =>
-      p.layers ?? (p.layer ? [p.layer] : [])
+      p.layers?.length ? p.layers : p.layer ? [p.layer] : []
     if (
       connection.pointsToConnect.some(
         (p) =>
@@ -280,11 +284,13 @@ export class PreflightRoutingSolver extends BaseSolver {
           continue
         // Include the whole terminal pad and wire contact envelope as possible
         // attachment points, rather than requiring escape from the pad center.
-        const radius =
-          Math.max(
-            this.input.minTraceWidth,
-            connection.nominalTraceWidth ?? 0,
-          ) / 2
+        const nominalWidth =
+          typeof connection.nominalTraceWidth === "number" &&
+          Number.isFinite(connection.nominalTraceWidth) &&
+          connection.nominalTraceWidth > 0
+            ? connection.nominalTraceWidth
+            : 0
+        const radius = Math.max(this.input.minTraceWidth, nominalWidth) / 2
         addRect(
           obstacle.center.x - obstacle.width / 2 - radius,
           obstacle.center.x + obstacle.width / 2 + radius,
